@@ -1,40 +1,43 @@
 #!/usr/bin/env bash
-# Publica ComprasJuntos en internet con Tailscale Funnel, sin tocar lo que ya haya publicado.
-# Usa el puerto 8443 (o el 10000). Nunca el 443: ahí suele haber otras cosas que deben seguir siendo privadas.
+# Publica ComprasJuntos en internet con su propia dirección de Tailscale (Funnel).
+# Funciona en un contenedor aparte: no cambia nada del Tailscale del servidor ni de sus otras webs.
+#   ./publicar.sh            → https://comprasjuntos.TU-RED.ts.net
+#   ./publicar.sh otronombre → https://otronombre.TU-RED.ts.net
 set -euo pipefail
 cd "$(dirname "$0")"
+nombre=${1:-comprasjuntos}
 
-command -v tailscale >/dev/null || { echo "Este equipo no tiene Tailscale."; exit 1; }
 puerto=$(sed -n 's/^PUERTO=//p' .env 2>/dev/null || true); puerto=${puerto:-8095}
 curl -fs "http://127.0.0.1:$puerto/salud" 2>/dev/null | grep -q version || { echo "ComprasJuntos no responde en el puerto $puerto. Ejecuta antes ./instalar.sh"; exit 1; }
 
-estado() { tailscale serve status --json 2>/dev/null | tr -d ' \n\t' || true; }
-# Qué hay detrás de un puerto público: vacío, «nuestro» u «otro»
-quien() {
-  local e; e=$(estado)
-  if ! grep -qE "\"$1\":\{|:$1\":" <<<"$e"; then echo libre
-  elif grep -oE "\"[^\"]*:$1\":\{\"Handlers\":\{[^}]*\}" <<<"$e" | grep -qE "(127\.0\.0\.1|localhost):$puerto\""; then echo nuestro
-  else echo otro; fi
-}
-abierto() { estado | grep -oE '"AllowFunnel":\{[^}]*\}' | grep -oE '"[^"]*:443":true' || true; }
+dc() { docker compose --profile publicar "$@"; }
+ts() { dc exec -T tailscale tailscale --socket=/tmp/tailscaled.sock "$@" </dev/null; }
+dato() { ts status --json --peers=false 2>/dev/null | sed -n "s/^ *\"$1\": *\"\([^\"]*\)\".*/\1/p" | head -1 || true; }
 
-publico=
-for p in 8443 10000; do
-  [ "$(quien "$p")" != otro ] && { publico=$p; break; }
+dc up -d tailscale
+estado=
+for _ in $(seq 20); do
+  estado=$(dato BackendState)
+  case "$estado" in Running|NeedsLogin|NeedsMachineAuth|Stopped) break;; esac
+  sleep 1
 done
-[ -n "$publico" ] || { echo "Los puertos 8443 y 10000 ya están ocupados. No cambio nada. Esto es lo que hay:"; tailscale serve status; exit 1; }
+[ -n "$estado" ] || { echo "Tailscale no ha arrancado:"; dc logs --tail 20 tailscale; exit 1; }
 
-antes=$(abierto)
-echo "Publicando el puerto local $puerto en el $publico. Si aparece un enlace, ábrelo para activar Funnel."
-sudo tailscale funnel --bg --https="$publico" "http://127.0.0.1:$puerto"
-if [ "$(abierto)" != "$antes" ]; then
-  echo "AVISO: ha cambiado lo que hay en el puerto 443. Revísalo con: tailscale serve status"
+if [ "$estado" != Running ]; then
+  echo
+  echo "Ahora saldrá un enlace. Ábrelo en un navegador con tu cuenta de Tailscale y acepta el equipo «$nombre»."
+  modo=(); [ -t 0 ] || modo=(-T)
+  dc exec "${modo[@]}" tailscale tailscale --socket=/tmp/tailscaled.sock up --hostname="$nombre" --accept-dns=false
 fi
 
-nombre=$(tailscale status --self --peers=false --json | grep -m1 '"DNSName"' | sed 's/.*: *"\(.*\)\.".*/\1/')
-direccion="https://$nombre:$publico"
-echo; echo "Dirección para los móviles:  $direccion"
-echo "Comprobando (la primera vez puede tardar unos 10 minutos en verse desde fuera)..."
+ts funnel --bg --yes http://compras-juntos:8095
+grep -q '^COMPOSE_PROFILES=' .env || echo 'COMPOSE_PROFILES=publicar' >> .env   # para que las actualizaciones lo incluyan
+
+direccion="https://$(dato DNSName | sed 's/\.$//')"
+echo; echo "Dirección para los móviles:  $direccion"; echo
+echo "Importante: en https://login.tailscale.com/admin/machines abre el menú de «$nombre» y elige"
+echo "«Disable key expiry». Si no, dejará de funcionar dentro de unos meses."
+echo; echo "Comprobando (la primera vez puede tardar unos 10 minutos en verse desde fuera)..."
 for _ in $(seq 12); do
   curl -fs --max-time 8 "$direccion/salud" >/dev/null 2>&1 && { echo "Funciona."; exit 0; }
   sleep 5

@@ -10,8 +10,21 @@ services:
       PUERTO: 8095
       DATOS: /datos
     ports:
-      - "127.0.0.1:${PUERTO:-8095}:8095"   # solo se llega desde el propio servidor; Tailscale lo publica
+      - "127.0.0.1:${PUERTO:-8095}:8095"   # solo se llega desde el propio servidor
     volumes:
       - datos:/datos
+
+  # Le da a la app su propia dirección en Tailscale y la publica en internet, sin tocar el
+  # Tailscale del servidor ni lo que ya tenga publicado. Lo activa publicar.sh.
+  tailscale:
+    image: tailscale/tailscale:stable
+    container_name: compras-juntos-tailscale
+    restart: unless-stopped
+    profiles: ["publicar"]
+    entrypoint: ["tailscaled", "--tun=userspace-networking", "--statedir=/var/lib/tailscale", "--socket=/tmp/tailscaled.sock"]
+    volumes:
+      - tailscale:/var/lib/tailscale
+
 volumes:
   datos:
+  tailscale:

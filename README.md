@@ -21,7 +21,7 @@ Con el nivel gratuito, Google puede usar los audios para mejorar sus productos; 
 
 ### 2. Instalar y publicar
 
-El servidor necesita Docker con «docker compose» y Tailscale. **Los móviles no necesitan Tailscale**: la app se publica con Tailscale Funnel.
+El servidor necesita Docker con «docker compose», y tú una cuenta de Tailscale. **Los móviles no necesitan Tailscale**: la app se publica con Tailscale Funnel.
 
 **Opción A, todo desde el portátil.** Copia el código por SSH, lo instala y lo publica. En una terminal del portátil, dentro de esta carpeta:
 
@@ -41,12 +41,13 @@ cd ComprasJuntos
 En los dos casos:
 
 - Pregunta el código compartido y la clave de Gemini (se puede dejar vacía), y busca un puerto libre a partir del 8095.
-- Publica en el puerto 8443 de Tailscale, o en el 10000 si está ocupado. **No toca el 443**, donde puede haber otras webs privadas.
-- La primera vez puede salir un enlace para activar Funnel. Ábrelo y acepta.
-- Al terminar enseña la dirección, del tipo `https://servidor.algo.ts.net:8443`. Puede tardar unos 10 minutos en funcionar desde fuera.
-- Se mantiene al reiniciar. Para dejar de publicarla: `sudo tailscale funnel --https=8443 off`.
+- La app se une a tu Tailscale como un equipo más, llamado `comprasjuntos`, desde un contenedor aparte. **No cambia nada del Tailscale del servidor ni de las webs que ya tenga publicadas.**
+- La primera vez sale un enlace: ábrelo con tu cuenta de Tailscale y acepta el equipo.
+- Al terminar enseña la dirección, del tipo `https://comprasjuntos.algo.ts.net`. Puede tardar unos 10 minutos en funcionar desde fuera.
+- En <https://login.tailscale.com/admin/machines>, en el menú de `comprasjuntos`, elige **Disable key expiry**. Si no, dejará de funcionar a los pocos meses.
+- Se mantiene al reiniciar. Para dejar de publicarla: `docker compose stop tailscale`.
 
-> No publiques con `tailscale funnel --bg PUERTO` a secas: usa el 443 y sustituye a lo que hubiera ahí, haciéndolo público.
+> No publiques con `tailscale funnel --bg PUERTO` en el servidor: usa el 443 y sustituye a lo que hubiera ahí, haciéndolo público.
 
 El código compartido y la clave de Gemini se guardan solo en el archivo `.env` del servidor, nunca en GitHub.
 
