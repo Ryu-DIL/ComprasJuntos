@@ -1,10 +1,10 @@
 FROM node:24-alpine
 ENV NODE_ENV=production ESCUCHA=0.0.0.0 DATOS=/datos
 WORKDIR /app
-COPY package.json package-lock.json ./
+COPY --chown=node:node package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund && mkdir /datos && chown node:node /datos
-COPY servidor ./servidor
-COPY public ./public
+COPY --chown=node:node servidor ./servidor
+COPY --chown=node:node public ./public
 USER node
 VOLUME /datos
 EXPOSE 8095
