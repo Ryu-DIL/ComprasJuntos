@@ -1,0 +1,14 @@
+{
+  "name": "compras-juntos",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lista de la compra compartida que se rellena hablando",
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning servidor/servidor.js",
+    "test": "node --test pruebas/*.test.js",
+    "codigo": "node --disable-warning=ExperimentalWarning servidor/cambiar-codigo.js"
+  },
+  "dependencies": { "web-push": "4.0.0" }
+}

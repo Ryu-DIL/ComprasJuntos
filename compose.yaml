@@ -1,0 +1,17 @@
+services:
+  compras-juntos:
+    build: .
+    image: compras-juntos
+    container_name: compras-juntos
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      ESCUCHA: 0.0.0.0
+      PUERTO: 8095
+      DATOS: /datos
+    ports:
+      - "127.0.0.1:${PUERTO:-8095}:8095"   # solo se llega desde el propio servidor; Tailscale lo publica
+    volumes:
+      - datos:/datos
+volumes:
+  datos:
